@@ -1,0 +1,64 @@
+{
+  "checked_at": "2026-12-02T01:45:26",
+  "file": "input\\data\\members.csv",
+  "rows": 9847,
+  "columns": [
+    "member_id",
+    "signup_ts",
+    "signup_channel",
+    "region"
+  ],
+  "key_dup": 0,
+  "cols": {
+    "member_id": {
+      "null": 0,
+      "unique": 9847
+    },
+    "signup_ts": {
+      "null": 0,
+      "unique": 9841
+    },
+    "signup_channel": {
+      "null": 0,
+      "unique": 4
+    },
+    "region": {
+      "null": 0,
+      "unique": 8
+    }
+  },
+  "categorical": {
+    "signup_channel": {
+      "organic": 3450,
+      "social_ad": 3087,
+      "search_ad": 2493,
+      "referral": 817
+    },
+    "region": {
+      "인천": 1288,
+      "광주": 1284,
+      "서울": 1277,
+      "대전": 1243,
+      "부산": 1212,
+      "경기": 1198,
+      "대구": 1180,
+      "기타": 1165
+    }
+  },
+  "monthly": {
+    "signup_ts": {
+      "2026-06": 1519,
+      "2026-07": 1687,
+      "2026-08": 1658,
+      "2026-09": 3269,
+      "2026-10": 1714
+    }
+  },
+  "links": {
+    "member_id->customers.member_id": 4504,
+    "member_id->events.member_id": 1614
+  },
+  "rules": {
+    "`signup_channel` 값은 organic, referral, search_ad, social_ad 중 하나": 0
+  }
+}

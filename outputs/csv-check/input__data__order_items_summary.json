@@ -1,0 +1,74 @@
+{
+  "checked_at": "2026-12-02T01:45:25",
+  "file": "input\\data\\order_items.csv",
+  "rows": 17863,
+  "columns": [
+    "order_id",
+    "product_id",
+    "category",
+    "qty",
+    "unit_price"
+  ],
+  "key_dup": 0,
+  "cols": {
+    "order_id": {
+      "null": 0,
+      "unique": 8238
+    },
+    "product_id": {
+      "null": 0,
+      "unique": 200
+    },
+    "category": {
+      "null": 0,
+      "unique": 5
+    },
+    "qty": {
+      "null": 0,
+      "unique": 5
+    },
+    "unit_price": {
+      "null": 0,
+      "unique": 262
+    }
+  },
+  "numeric": {
+    "qty": {
+      "min": -3000.0,
+      "p1": 1.0,
+      "p50": 1.0,
+      "p99": 3.0,
+      "max": 3000.0,
+      "over_p99": 1.0,
+      "under_p1": 1.0,
+      "le_zero": 1.0
+    },
+    "unit_price": {
+      "min": 3200.0,
+      "p1": 4300.0,
+      "p50": 14600.0,
+      "p99": 42700.0,
+      "max": 44000.0,
+      "over_p99": 136.0,
+      "under_p1": 156.0,
+      "le_zero": 0.0
+    }
+  },
+  "categorical": {
+    "category": {
+      "바디": 3671,
+      "생활": 3607,
+      "스킨케어": 3591,
+      "메이크업": 3581,
+      "헤어": 3413
+    }
+  },
+  "links": {
+    "order_id->orders.order_id": 0
+  },
+  "rules": {
+    "0 이하 `qty`는 C 취소 전표에만 있다": 0,
+    "C 취소 전표의 `qty`는 음수다": 0,
+    "`unit_price`는 0보다 크다": 0
+  }
+}

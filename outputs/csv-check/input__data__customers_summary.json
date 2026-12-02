@@ -1,0 +1,28 @@
+{
+  "checked_at": "2026-12-02T01:45:22",
+  "file": "input\\data\\customers.csv",
+  "rows": 8238,
+  "columns": [
+    "customer_id",
+    "member_id"
+  ],
+  "key_dup": 0,
+  "cols": {
+    "customer_id": {
+      "null": 0,
+      "unique": 8238
+    },
+    "member_id": {
+      "null": 0,
+      "unique": 5343
+    }
+  },
+  "links": {
+    "customer_id->orders.customer_id": 0,
+    "member_id->events.member_id": 0,
+    "member_id->members.member_id": 0
+  },
+  "rules": {
+    "`customer_id` 하나에 `member_id`는 하나": 0
+  }
+}

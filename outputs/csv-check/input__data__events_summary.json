@@ -1,0 +1,67 @@
+{
+  "checked_at": "2026-12-02T01:45:27",
+  "file": "input\\data\\events.csv",
+  "rows": 80403,
+  "columns": [
+    "session_id",
+    "member_id",
+    "event_ts",
+    "event_type",
+    "channel"
+  ],
+  "key_dup": 0,
+  "cols": {
+    "session_id": {
+      "null": 0,
+      "unique": 29269
+    },
+    "member_id": {
+      "null": 17761,
+      "unique": 9300
+    },
+    "event_ts": {
+      "null": 0,
+      "unique": 80403
+    },
+    "event_type": {
+      "null": 0,
+      "unique": 5
+    },
+    "channel": {
+      "null": 0,
+      "unique": 4
+    }
+  },
+  "categorical": {
+    "event_type": {
+      "visit": 29269,
+      "view_item": 21233,
+      "add_to_cart": 12084,
+      "begin_checkout": 9580,
+      "purchase": 8237
+    },
+    "channel": {
+      "organic": 31414,
+      "search_ad": 20050,
+      "social_ad": 18329,
+      "referral": 10610
+    }
+  },
+  "monthly": {
+    "event_ts": {
+      "2026-06": 11686,
+      "2026-07": 14509,
+      "2026-08": 15738,
+      "2026-09": 21231,
+      "2026-10": 17239
+    }
+  },
+  "links": {
+    "member_id->customers.member_id": 11712,
+    "member_id->members.member_id": 3112
+  },
+  "rules": {
+    "`event_type` 값은 add_to_cart, begin_checkout, purchase, view_item, visit 중 하나": 0,
+    "비회원 이벤트(`member_id` 빈칸) — 회원 단위 분석에서 빠짐": 17761
+  }
+}
