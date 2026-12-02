@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9월 코호트 재구매 대시보드</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --mix: #9a9a9a; --muted: #d6d6d6;
+  --seq-dark: #1b64be; --seq-light: #84b9f3;
+  --down: #c42f30; --accent-bg: #fff4ec;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --mix: #7a7a7a; --muted: #3a3a3a;
+    --seq-dark: #519ced; --seq-light: #1757ac;
+    --down: #eb6263; --accent-bg: #2a1d14;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+  --mix: #7a7a7a; --muted: #3a3a3a;
+  --seq-dark: #519ced; --seq-light: #1757ac;
+  --down: #eb6263; --accent-bg: #2a1d14;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--page); color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; line-height: 1.55; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; }
+header h1 { font-size: 22px; font-weight: 700; }
+header .sub { color: var(--ink2); font-size: 13px; margin-top: 2px; }
+h2 { font-size: 16px; font-weight: 700; margin: 32px 0 12px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+.conclusion { margin-top: 16px; border-left: 4px solid var(--s2); }
+.conclusion .tag { font-size: 12px; font-weight: 700; color: var(--ink2); letter-spacing: .3px; }
+.conclusion .headline { font-size: 19px; font-weight: 700; margin: 4px 0 10px; }
+.conclusion ul { padding-left: 18px; }
+.conclusion li { margin: 4px 0; }
+.conclusion .next { margin-top: 12px; padding: 10px 12px; background: var(--accent-bg); border-radius: 6px; font-size: 14px; }
+.kpis { display: grid; grid-template-columns: minmax(0,1.4fr) repeat(3, minmax(0,1fr)); gap: 12px; margin-top: 12px; }
+.kpi .label { font-size: 13px; color: var(--ink2); }
+.kpi .value { font-size: 30px; font-weight: 700; margin: 2px 0; }
+.kpi.hero .value { font-size: 44px; }
+.kpi .note { font-size: 13px; color: var(--ink2); }
+.kpi .delta { font-weight: 700; color: var(--down); }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.chart h3 { font-size: 15px; font-weight: 700; }
+.chart .desc { font-size: 13px; color: var(--ink2); margin: 4px 0 6px; }
+.chart .take { font-size: 13.5px; margin-top: 8px; }
+.chart .take b { font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--ink2); margin: 6px 0 2px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+svg text { font-family: inherit; }
+.tick { fill: var(--ink2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.val { fill: var(--ink); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+.baseline { stroke: var(--axis); stroke-width: 1; }
+.ref { stroke: var(--ink2); stroke-width: 1; stroke-dasharray: 4 3; }
+.whisker { stroke: var(--ink); stroke-width: 1.5; opacity: .75; }
+.hit { fill: transparent; cursor: default; }
+.hit:hover + .hl, .col:hover .hl { opacity: 1; }
+#tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(0,0,0,.15); border-radius: 8px;
+  padding: 8px 10px; font-size: 12.5px; line-height: 1.5; opacity: 0; transition: opacity .08s; max-width: 280px; }
+#tip b { font-weight: 700; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--ink2); font-weight: 600; font-size: 12px; }
+tr.off td { color: var(--ink2); }
+.tablewrap { overflow-x: auto; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.facts h3 { font-size: 15px; margin-bottom: 8px; }
+.facts ul { padding-left: 18px; font-size: 13.5px; }
+.facts li { margin: 5px 0; }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+  border: 1px solid var(--border); color: var(--ink2); margin-right: 4px; }
+footer { margin-top: 28px; font-size: 12px; color: var(--ink2); }
+@media (max-width: 860px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .kpi.hero { grid-column: 1 / -1; }
+  .grid2, .facts { grid-template-columns: minmax(0,1fr); }
+}
+@media print { body { background: #fff; } .card { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>9월 신규 고객 재구매 대시보드</h1>
+    <div class="sub" id="sub"></div>
+  </header>
+
+  <section class="card conclusion" id="conclusion"></section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <h2>1. 재구매율은 정말 떨어졌나</h2>
+  <div class="grid2">
+    <div class="card chart" id="c-cohort"></div>
+    <div class="card chart" id="c-split"></div>
+  </div>
+
+  <h2>2. 왜 떨어졌나</h2>
+  <div class="grid2">
+    <div class="card chart" id="c-mix"></div>
+    <div class="card chart" id="c-channel"></div>
+    <div class="card chart" id="c-social"></div>
+    <div class="card chart" id="c-revenue"></div>
+  </div>
+
+  <h2>3. 확인한 것과 확인하지 못한 것</h2>
+  <div class="facts">
+    <div class="card" id="known"></div>
+    <div class="card" id="unknown"></div>
+  </div>
+
+  <h2>4. 코호트 상세 표</h2>
+  <div class="card tablewrap" id="table"></div>
+
+  <footer id="foot"></footer>
+</div>
+<div id="tip"></div>
+
+<script>
+const D = /*__DATA__*/null;
+
+// ---------- 형식 ----------
+const pct = (x, d = 1) => (x * 100).toFixed(d) + '%';
+const pp = x => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(1) + '%p';
+const num = x => Math.round(x).toLocaleString('ko-KR');
+const won = x => num(x) + '원';
+const pv = p => p < 0.0001 ? 'p < 0.0001' : 'p = ' + p.toFixed(p < 0.01 ? 4 : 2);
+const monthLabel = m => Number(m.slice(5)) + '월';
+const COLOR = { nonff: 'var(--s1)', aug: 'var(--s1)', ff: 'var(--s2)', mix: 'var(--mix)' };
+
+// ---------- 툴팁 ----------
+const tip = document.getElementById('tip');
+function showTip(e, html) {
+  tip.innerHTML = html; tip.style.opacity = 1;
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => { tip.style.opacity = 0; };
+
+// ---------- SVG 도우미 ----------
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function txt(parent, x, y, s, cls, anchor = 'middle', extra = {}) {
+  const t = el('text', { x, y, class: cls, 'text-anchor': anchor, ...extra }, parent);
+  t.textContent = s; return t;
+}
+function topRounded(x, y, w, h, r = 4) {
+  r = Math.max(0, Math.min(r, w / 2, h));
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function niceMax(v, step) { return Math.ceil(v / step) * step; }
+
+function legend(items) {
+  return '<div class="legend">' + items.map(([name, color]) =>
+    `<span><i style="background:${color}"></i>${name}</span>`).join('') + '</div>';
+}
+function frame(id, title, desc, take, legendItems) {
+  const box = document.getElementById(id);
+  box.innerHTML = `<h3>${title}</h3><p class="desc">${desc}</p>` +
+    (legendItems ? legend(legendItems) : '') + `<div class="plot"></div>` +
+    (take ? `<p class="take">${take}</p>` : '');
+  return box.querySelector('.plot');
+}
+
+// ---------- 막대 차트 (묶음·누적, 신뢰구간, 기준선) ----------
+function barChart(host, o) {
+  const W = 600, H = o.height || 290, m = { l: 46, r: 12, t: 22, b: 44 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.aria || '' }, host);
+  const defs = el('defs', {}, svg);
+  const pat = el('pattern', { id: 'hatch-' + host.parentNode.id, width: 6, height: 6,
+    patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
+  el('rect', { width: 6, height: 6, fill: 'var(--muted)' }, pat);
+  el('line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: 'var(--ink2)', 'stroke-width': 1.2, opacity: .5 }, pat);
+
+  const y = v => m.t + ph - (v / o.max) * ph;
+  for (let i = 0; i <= o.ticks; i++) {
+    const v = o.max * i / o.ticks, yy = y(v);
+    if (i > 0) el('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, class: 'gridline' }, svg);
+    txt(svg, m.l - 8, yy + 4, o.tickFmt(v), 'tick', 'end');
+  }
+  el('line', { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: 'baseline' }, svg);
+
+  const nc = o.cats.length, band = pw / nc;
+  const groupW = Math.min(band * 0.62, o.stacked ? 80 : 46 * o.series.length);
+  const barW = o.stacked ? groupW : (groupW - 2 * (o.series.length - 1)) / o.series.length;
+
+  o.cats.forEach((cat, ci) => {
+    const g = el('g', { class: 'col' }, svg);
+    const x0 = m.l + band * ci + (band - groupW) / 2;
+    let acc = 0;
+    o.series.forEach((s, si) => {
+      const v = s.values[ci];
+      if (v == null) return;
+      const muted = o.muted && o.muted.includes(ci);
+      const fill = muted ? `url(#hatch-${host.parentNode.id})` : (s.colors ? s.colors[ci] : s.color);
+      if (o.stacked) {
+        const top = y(acc + v), bot = y(acc) - (acc > 0 ? 2 : 0);
+        const isTop = si === o.series.length - 1 || o.series.slice(si + 1).every(t => !t.values[ci]);
+        el('path', { d: isTop ? topRounded(x0, top, barW, bot - top) : `M${x0},${bot}V${top}H${x0 + barW}V${bot}Z`, fill }, g);
+        if (o.segLabels && bot - top > 16)
+          txt(g, x0 + barW / 2, (top + bot) / 2 + 4, o.valFmt(v), 'val', 'middle',
+            { style: `fill:${s.inkOn || '#fff'}` });
+        acc += v;
+      } else {
+        const x = x0 + si * (barW + 2);
+        el('path', { d: topRounded(x, y(v), barW, y(0) - y(v)), fill }, g);
+        if (s.ci) {
+          const [lo, hi] = s.ci[ci], cx = x + barW / 2;
+          el('line', { x1: cx, x2: cx, y1: y(lo), y2: y(hi), class: 'whisker' }, g);
+          el('line', { x1: cx - 5, x2: cx + 5, y1: y(lo), y2: y(lo), class: 'whisker' }, g);
+          el('line', { x1: cx - 5, x2: cx + 5, y1: y(hi), y2: y(hi), class: 'whisker' }, g);
+        }
+        if (o.valueLabels !== false) {
+          const top = s.ci ? Math.min(y(s.ci[ci][1]), y(v)) : y(v);
+          txt(g, x + barW / 2 + (s.ci ? barW / 2 + 4 : 0), s.ci ? y(v) + 4 : top - 6,
+            o.valFmt(v), 'val', s.ci ? 'start' : 'middle');
+        }
+      }
+    });
+    if (o.stacked && o.totalLabels) txt(g, x0 + barW / 2, y(acc) - 6, o.valFmt(acc), 'val');
+    const lines = Array.isArray(cat) ? cat : [cat];
+    lines.forEach((ln, li) => txt(svg, m.l + band * ci + band / 2, H - m.b + 18 + li * 15, ln, 'tick'));
+    const hit = el('rect', { x: m.l + band * ci, y: m.t, width: band, height: ph, class: 'hit' }, g);
+    hit.addEventListener('mousemove', e => showTip(e, o.tip(ci)));
+    hit.addEventListener('mouseleave', hideTip);
+  });
+
+  if (o.ref) {
+    const yy = y(o.ref.value);
+    el('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, class: 'ref' }, svg);
+    txt(svg, W - m.r, yy - 6, o.ref.label, 'tick', 'end');
+  }
+}
+
+// ---------- 선 차트 (크로스헤어 툴팁, 끝 라벨) ----------
+function lineChart(host, o) {
+  const W = 600, H = o.height || 290, m = { l: 46, r: 92, t: 18, b: 34 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.aria || '' }, host);
+  const y = v => m.t + ph - (v / o.max) * ph;
+  const x = i => m.l + (o.x.length === 1 ? pw / 2 : pw * i / (o.x.length - 1));
+  for (let i = 0; i <= o.ticks; i++) {
+    const v = o.max * i / o.ticks, yy = y(v);
+    if (i > 0) el('line', { x1: m.l, x2: m.l + pw, y1: yy, y2: yy, class: 'gridline' }, svg);
+    txt(svg, m.l - 8, yy + 4, o.tickFmt(v), 'tick', 'end');
+  }
+  el('line', { x1: m.l, x2: m.l + pw, y1: y(0), y2: y(0), class: 'baseline' }, svg);
+  o.x.forEach((lab, i) => txt(svg, x(i), H - m.b + 20, lab, 'tick'));
+
+  // 끝 라벨 겹침 방지
+  const ends = o.series.map((s, si) => ({ si, y: y(s.values[s.values.length - 1]) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+
+  o.series.forEach((s, si) => {
+    const d = s.values.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join('');
+    el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': s.bold ? 3 : 2,
+      'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    s.values.forEach((v, i) => el('circle', { cx: x(i), cy: y(v), r: s.bold ? 5 : 4, fill: s.color,
+      stroke: 'var(--surface)', 'stroke-width': 2 }, svg));
+    const ey = ends.find(e => e.si === si).y;
+    const last = s.values[s.values.length - 1];
+    txt(svg, m.l + pw + 10, ey + 4, `${s.name} ${o.valFmt(last)}`, 'val', 'start',
+      { style: s.bold ? '' : 'font-weight:500' });
+  });
+
+  const cross = el('line', { y1: m.t, y2: m.t + ph, class: 'ref', opacity: 0 }, svg);
+  const hit = el('rect', { x: m.l - 20, y: m.t, width: pw + 40, height: ph, class: 'hit' }, svg);
+  hit.addEventListener('mousemove', e => {
+    const r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(o.x.length - 1, Math.round((sx - m.l) / pw * (o.x.length - 1))));
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('opacity', 1);
+    showTip(e, o.tip(i));
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('opacity', 0); hideTip(); });
+}
+
+// ---------- 내용 ----------
+const K = D.kpi;
+const sepC = D.cohorts.find(c => c.cohort === '2026-09');
+const augC = D.cohorts.find(c => c.cohort === '2026-08');
+const octC = D.cohorts.find(c => c.cohort === '2026-10');
+const preC = D.cohorts.filter(c => c.cohort < '2026-09');
+const soc = D.channels.social, oth = D.channels.others;
+
+document.getElementById('sub').textContent =
+  `모두마켓 · 데이터 기간 ${D.period} · 유효 주문 ${num(D.valid_orders)}건 · 신규 고객 ${num(D.customers)}명 · ` +
+  `용어는 input/context.md 공식 정의 기준`;
+
+// 핵심 결론 (outputs/answer.md)
+document.getElementById('conclusion').innerHTML = `
+  <div class="tag">핵심 결론</div>
+  <div class="headline">9월 고객의 재구매율은 정말 낮습니다(${pct(K.sep.rate)} vs 8월 ${pct(K.aug.rate)}).
+    하지만 고객의 질이 나빠진 게 아니라, 재구매가 원래 적은 social_ad 고객이 캠페인으로 대량 유입된 결과입니다.</div>
+  <ul>
+    <li><b>정말인가</b>: 9월 코호트 재구매율은 8월보다 <b>${pp(K.sep.rate - K.aug.rate)}</b> 낮습니다(${pv(K.p_sep_aug)}, 우연으로 보기 어려운 차이).</li>
+    <li><b>FALL_FIRST 고객을 빼면</b> 9월 재구매율은 <b>${pct(K.sep_nonff.rate)}</b>로 8월(${pct(K.aug.rate)})과 차이가 없습니다(${pv(K.p_nonff_aug)}).</li>
+    <li><b>원인</b>: FALL_FIRST 고객(9월 코호트의 ${pct(K.ff_share)})은 모두 social_ad 가입자이고 재구매율이 ${pct(K.ff.rate)}입니다.
+      social_ad는 캠페인 전에도 재구매가 낮았습니다(6~8월 ${pct(D.social.bars[0].rate)}). 쿠폰이 재구매를 더 떨어뜨렸다는 증거는 없습니다(${pv(D.social.p_pre)}).</li>
+  </ul>
+  <div class="next"><b>캠페인 판단 기준</b>: 재구매율보다 <b>고객 1명당 순매출</b>(FALL_FIRST ${won(D.revenue[2].total)} vs 비캠페인 ${won(D.revenue[1].total)}, 30일 기준)과
+    <b>고객 1명 획득 비용</b>을 비교해야 합니다. 광고비·쿠폰 비용은 데이터에 없어 이 대시보드에서 계산하지 않았습니다.</div>`;
+
+// KPI
+document.getElementById('kpis').innerHTML = `
+  <div class="card kpi hero"><div class="label">9월 코호트 30일 재구매율 (핵심 KPI)</div>
+    <div class="value">${pct(K.sep.rate)}</div>
+    <div class="note"><span class="delta">${pp(K.sep.rate - K.aug.rate)}</span> vs 8월 ${pct(K.aug.rate)} · ${num(K.sep.rep)} / ${num(K.sep.n)}명</div></div>
+  <div class="card kpi"><div class="label">9월 비캠페인 고객 재구매율</div>
+    <div class="value">${pct(K.sep_nonff.rate)}</div>
+    <div class="note">8월과 차이 없음 (${pv(K.p_nonff_aug)}) · ${num(K.sep_nonff.n)}명</div></div>
+  <div class="card kpi"><div class="label">9월 FALL_FIRST 고객 재구매율</div>
+    <div class="value">${pct(K.ff.rate)}</div>
+    <div class="note">비캠페인보다 ${pp(K.ff.rate - K.sep_nonff.rate)} · ${num(K.ff.n)}명</div></div>
+  <div class="card kpi"><div class="label">9월 코호트 중 FALL_FIRST 비중</div>
+    <div class="value">${pct(K.ff_share)}</div>
+    <div class="note">6~8월 FALL_FIRST 고객 ${num(preC.reduce((a, c) => a + c.ff, 0))}명</div></div>`;
+
+// 차트 1: 코호트별 재구매율
+{
+  const cs = D.cohorts;
+  const host = frame('c-cohort', '코호트별 30일 재구매율',
+    '첫 유효 주문을 한 달(코호트)마다, 30일 안에 유효 주문을 1번 이상 더 한 고객의 비율입니다.',
+    `6~8월은 ${pct(Math.min(...preC.map(c => c.rate)))}~${pct(Math.max(...preC.map(c => c.rate)))}였는데 <b>9월만 ${pct(sepC.rate)}로 떨어졌습니다</b>. 10월은 30일 관찰이 끝나지 않아 비교에서 뺐습니다(빗금).`);
+  barChart(host, {
+    cats: cs.map(c => c.comparable ? monthLabel(c.cohort) : [monthLabel(c.cohort), '관찰 미완료']),
+    series: [{ name: '재구매율', color: COLOR.nonff, values: cs.map(c => c.rate),
+      colors: cs.map(c => c.cohort === '2026-09' ? 'var(--s2)' : 'var(--s1)') }],
+    muted: cs.map((c, i) => c.comparable ? -1 : i).filter(i => i >= 0),
+    max: 0.35, ticks: 7, tickFmt: v => pct(v, 0), valFmt: v => pct(v),
+    aria: '코호트별 30일 재구매율 막대 차트',
+    tip: i => { const c = cs[i]; return `<b>${monthLabel(c.cohort)} 코호트</b><br>재구매율 ${pct(c.rate)}<br>` +
+      `재구매 ${num(c.rep)} / 신규 ${num(c.n)}명<br>FALL_FIRST 고객 ${num(c.ff)}명<br>관찰 종료 ${c.obs_end}` +
+      (c.comparable ? '' : '<br><i>데이터 끝(10-31) 이후라 비교 제외</i>'); },
+  });
+}
+
+// 차트 2: 9월 분해
+{
+  const s = D.split;
+  const host = frame('c-split', '9월 코호트를 쿠폰 사용 여부로 나누면',
+    '9월 코호트 전체를, 첫 구매에 FALL_FIRST 쿠폰을 쓴 고객과 쓰지 않은 고객으로 나눴습니다. 점선은 8월 재구매율입니다.',
+    `<b>쿠폰 고객을 빼면 9월도 ${pct(K.sep_nonff.rate)}</b>로 8월과 같습니다. 9월 평균을 끌어내린 건 FALL_FIRST 고객(${pct(K.ff.rate)})입니다.`,
+    [['8월 · 9월 비캠페인', 'var(--s1)'], ['9월 전체(혼합)', 'var(--mix)'], ['9월 FALL_FIRST', 'var(--s2)']]);
+  barChart(host, {
+    cats: [['8월', '전체'], ['9월', '전체'], ['9월', '비캠페인'], ['9월', 'FALL_FIRST']],
+    series: [{ name: '재구매율', values: s.map(g => g.rate), colors: s.map(g => COLOR[g.key]), ci: s.map(g => g.ci) }],
+    max: 0.35, ticks: 7, tickFmt: v => pct(v, 0), valFmt: v => pct(v),
+    ref: { value: K.aug.rate, label: `8월 ${pct(K.aug.rate)}` },
+    aria: '9월 코호트 분해 막대 차트',
+    tip: i => `<b>${s[i].label}</b><br>재구매율 ${pct(s[i].rate)} (95% 구간 ${pct(s[i].ci[0])}~${pct(s[i].ci[1])})<br>재구매 ${num(s[i].rep)} / ${num(s[i].n)}명`,
+  });
+}
+
+// 차트 3: 코호트 구성
+{
+  const cs = D.cohorts;
+  const host = frame('c-mix', '코호트 구성: 신규 고객 수',
+    '각 달 신규 고객을 FALL_FIRST 쿠폰 첫 구매 고객과 그 외 고객으로 나눠 쌓았습니다.',
+    `9월 신규 고객은 ${num(sepC.n)}명으로 8월(${num(augC.n)}명)의 두 배를 넘습니다. <b>늘어난 고객 대부분이 FALL_FIRST 고객(${num(sepC.ff)}명)</b>이고, 비캠페인 고객 수(${num(sepC.nonff)}명)는 8월과 비슷합니다.`,
+    [['비캠페인 고객', 'var(--s1)'], ['FALL_FIRST 고객', 'var(--s2)']]);
+  barChart(host, {
+    cats: cs.map(c => c.comparable ? monthLabel(c.cohort) : [monthLabel(c.cohort), '관찰 미완료']),
+    stacked: true, segLabels: true, totalLabels: true,
+    series: [{ name: '비캠페인', color: 'var(--s1)', values: cs.map(c => c.nonff) },
+             { name: 'FALL_FIRST', color: 'var(--s2)', values: cs.map(c => c.ff), inkOn: '#fff' }],
+    max: niceMax(Math.max(...cs.map(c => c.n)) * 1.1, 500), ticks: niceMax(Math.max(...cs.map(c => c.n)) * 1.1, 500) / 500, tickFmt: v => num(v), valFmt: v => num(v),
+    aria: '코호트별 신규 고객 구성 누적 막대',
+    tip: i => { const c = cs[i]; return `<b>${monthLabel(c.cohort)} 코호트</b><br>비캠페인 ${num(c.nonff)}명<br>FALL_FIRST ${num(c.ff)}명<br>합계 ${num(c.n)}명`; },
+  });
+}
+
+// 차트 4: 가입 채널별 재구매율
+{
+  const ch = D.channels, colors = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
+  const host = frame('c-channel', '가입 채널별 30일 재구매율 추이',
+    '고객의 가입 경로(signup_channel)별 재구매율입니다. 6~8월 social_ad는 월 100명 남짓이라 값이 크게 흔들립니다(마우스를 올리면 고객 수가 보입니다).',
+    `<b>social_ad는 매달 다른 채널보다 확연히 낮습니다</b>(6~9월 합계 ${pct(soc.rate)} vs 그 외 채널 ${pct(oth.rate)}). 9월에는 이 채널 고객이 크게 늘었습니다.`,
+    ch.series.map((s, i) => [s.name, colors[i]]));
+  lineChart(host, {
+    x: ch.months.map(monthLabel),
+    series: ch.series.map((s, i) => ({ name: s.name, color: colors[i], values: s.points.map(p => p.rate), bold: s.name === 'social_ad' })),
+    max: 0.4, ticks: 4, tickFmt: v => pct(v, 0), valFmt: v => pct(v),
+    aria: '가입 채널별 재구매율 선 차트',
+    tip: i => `<b>${monthLabel(ch.months[i])} 코호트</b><br>` + ch.series.map(s =>
+      `${s.name}: ${pct(s.points[i].rate)} (${num(s.points[i].n)}명)`).join('<br>'),
+  });
+}
+
+// 차트 5: social_ad 비교
+{
+  const b = D.social.bars;
+  const host = frame('c-social', '쿠폰이 재구매를 더 떨어뜨렸나? social_ad 고객끼리 비교',
+    '같은 social_ad 가입 고객끼리 비교했습니다. 세로선은 95% 신뢰구간이고, 구간이 겹치면 차이가 우연일 수 있다는 뜻입니다.',
+    `FALL_FIRST 고객(${pct(b[2].rate)})과 캠페인 전 social_ad 고객(${pct(b[0].rate)})의 차이는 통계적으로 유의하지 않습니다(${pv(D.social.p_pre)}). ` +
+    `<b>쿠폰 자체보다 채널 특성의 영향</b>으로 보입니다. 다만 비교 집단의 고객 수가 작아(신뢰구간이 넓음) 작은 차이는 검출하지 못할 수 있습니다.`,
+    [['비캠페인 social_ad', 'var(--s1)'], ['FALL_FIRST', 'var(--s2)']]);
+  barChart(host, {
+    cats: [['6~8월', 'social_ad'], ['9월 비캠페인', 'social_ad'], ['9월', 'FALL_FIRST']],
+    series: [{ name: '재구매율', values: b.map(g => g.rate), colors: b.map(g => COLOR[g.key]), ci: b.map(g => g.ci) }],
+    max: 0.2, ticks: 4, tickFmt: v => pct(v, 0), valFmt: v => pct(v),
+    aria: 'social_ad 고객 재구매율 비교',
+    tip: i => `<b>${b[i].label}</b><br>재구매율 ${pct(b[i].rate)} (95% 구간 ${pct(b[i].ci[0])}~${pct(b[i].ci[1])})<br>재구매 ${num(b[i].rep)} / ${num(b[i].n)}명`,
+  });
+}
+
+// 차트 6: 1인당 순매출
+{
+  const r = D.revenue;
+  const host = frame('c-revenue', '고객 1명당 순매출 (첫 주문 + 30일 내 재구매)',
+    '유효 주문의 수량 × 단가 합을 고객 수로 나눴습니다. FALL_FIRST 주문은 상품 정가의 80%(20% 할인)로 팔렸습니다.',
+    `<b>FALL_FIRST 고객 1명은 30일간 ${won(r[2].total)}</b>으로, 비캠페인 고객(${won(r[1].total)})의 ${pct(r[2].total / r[1].total, 0)} 수준입니다. 할인으로 첫 주문이 작고 재구매도 적기 때문입니다.`,
+    [['첫 주문', 'var(--seq-dark)'], ['30일 내 재구매', 'var(--seq-light)']]);
+  barChart(host, {
+    cats: [['8월', '전체'], ['9월', '비캠페인'], ['9월', 'FALL_FIRST']],
+    stacked: true, segLabels: true, totalLabels: true,
+    series: [{ name: '첫 주문', color: 'var(--seq-dark)', values: r.map(x => x.first) },
+             { name: '30일 재구매', color: 'var(--seq-light)', values: r.map(x => x.repeat), inkOn: 'var(--ink)' }],
+    max: 100000, ticks: 4, tickFmt: v => (v / 10000) + '만', valFmt: v => num(v),
+    aria: '고객 1명당 순매출 누적 막대',
+    tip: i => `<b>${r[i].label}</b> (${num(r[i].n)}명)<br>첫 주문 ${won(r[i].first)}<br>30일 재구매 ${won(r[i].repeat)}<br>합계 ${won(r[i].total)}`,
+  });
+}
+
+// 확인한 것 / 못한 것
+document.getElementById('known').innerHTML = `<h3>데이터로 확인한 사실</h3><ul>
+  <li><span class="badge">확인</span>9월 재구매율 ${pct(K.sep.rate)}, 8월 ${pct(K.aug.rate)}. 차이 ${pp(K.sep.rate - K.aug.rate)} (${pv(K.p_sep_aug)})</li>
+  <li><span class="badge">확인</span>9월 비캠페인 고객 ${pct(K.sep_nonff.rate)}. 8월 채널 구성으로 다시 가중해도 ${pct(K.std_rate)}</li>
+  <li><span class="badge">확인</span>FALL_FIRST 고객 ${num(K.ff.n)}명은 모두 social_ad 가입자. 재구매율 ${pct(K.ff.rate)} (비캠페인과 ${pv(K.p_ff_nonff)})</li>
+  <li><span class="badge">확인</span>social_ad 재구매율은 캠페인 전에도 낮음: 6~8월 ${pct(D.social.bars[0].rate)} vs 그 외 채널 합계 ${pct(oth.rate)}</li>
+  <li><span class="badge">확인</span>9월 social_ad 신규 고객 ${num(D.channels.series[1].points[3].n)}명 (8월 ${num(D.channels.series[1].points[2].n)}명)</li>
+</ul>`;
+document.getElementById('unknown').innerHTML = `<h3>확인하지 못한 것 (추가 데이터·조사 필요)</h3><ul>
+  <li><span class="badge">미확인</span><b>광고비·쿠폰 비용</b>: 데이터에 없어 고객 획득 비용(CAC)과 ROI를 계산할 수 없음</li>
+  <li><span class="badge">미확인</span><b>증분 효과</b>: 캠페인이 없었어도 이 고객들이 왔을지는 알 수 없음. 9월 가입자는 ${num(D.signups['2026-09'])}명(8월 ${num(D.signups['2026-08'])}명)</li>
+  <li><span class="badge">미확인</span><b>30일 이후 행동</b>: 장기 가치(LTV)는 이 데이터 기간으로 볼 수 없음</li>
+  <li><span class="badge">추정</span><b>"쿠폰만 쓰고 떠나는 고객"</b>이라는 설명은 데이터로 뒷받침되지 않음 (가입 후 첫 주문까지 걸린 시간·카테고리 구성이 비캠페인 고객과 비슷)</li>
+  <li><span class="badge">참고</span>FALL_FIRST 첫 구매 ${num(octC.ff)}명은 10월 코호트에 있음. 10월은 관찰이 끝나지 않아 비교에서 제외</li>
+</ul>`;
+
+// 상세 표
+document.getElementById('table').innerHTML = `<table>
+  <thead><tr><th>코호트</th><th>신규 고객(분모)</th><th>재구매 고객(분자)</th><th>30일 재구매율</th>
+    <th>FALL_FIRST 고객</th><th>FALL_FIRST 비중</th><th>1인당 첫 주문</th><th>1인당 30일 재구매</th><th>관찰 종료</th><th>비교 대상</th></tr></thead>
+  <tbody>${D.cohorts.map(c => `<tr class="${c.comparable ? '' : 'off'}"><td>${c.cohort}</td><td>${num(c.n)}</td><td>${num(c.rep)}</td>
+    <td>${pct(c.rate)}</td><td>${num(c.ff)}</td><td>${pct(c.ff / c.n)}</td><td>${won(c.first_amt)}</td><td>${won(c.rep_amt)}</td>
+    <td>${c.obs_end}</td><td>${c.comparable ? 'O' : 'X (관찰 미완료)'}</td></tr>`).join('')}</tbody></table>`;
+
+document.getElementById('foot').innerHTML =
+  '재구매율 = 30일 안에 유효 주문을 1건 이상 더 한 고객 ÷ 그 달에 첫 유효 주문을 한 고객. ' +
+  '유효 주문은 canceled, C 취소 전표, 취소 전표가 상쇄한 원 주문을 뺀 주문. 고객 = member_id.<br>' +
+  '계산: analysis/repurchase_cohort.py · 대시보드 생성: analysis/build_dashboard.py · 결론 문서: outputs/answer.md';
+</script>
+</body>
+</html>
